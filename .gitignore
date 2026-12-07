@@ -5,3 +5,8 @@ OCR.dSYM/
 tests/
 CellValue.txt
 .DS_Store
+Cell.bin
+# fichiers locaux de LabVIEW (propres a chaque machine)
+*.aliases
+*.lvlps
+.*.UserState/
