@@ -1,5 +1,5 @@
 
-function DisplayBinairo(Original, Solution, file, feasible)
+function DisplayBinairoNoLoops(Original, Solution, file, feasible)
 
 n = size(Original, 1);
 
