@@ -21,10 +21,11 @@
 %               has no solution or is not a Binairo (not square, odd size,
 %               value other than 0, 1 or NaN)
 %
-%   Mya Bennani, v. 24.11.2026
+%   Mya Bennani, Nicolas Quintane, Tetyana Kulakova, v. 14.12.2026
 %     07.10.2026, MB, solver and checks
 %     23.11.2026, NQ, every row and column checked, also the full ones
 %     24.11.2026, NQ, check of the input grid, printGrid, header
+%     14.12.2026, TK, loops replaced by vector operations (CheckGridOk added)
 %
 
 %% ------------------------------------------------------------------------------------------------------
@@ -48,11 +49,9 @@ if ~valid
 end
 
 % Check every row and column, also the ones that were already full
-for k = 1:n
-    if ~CheckVectorOk(grid(k,:), n) || ~CheckVectorOk(grid(:,k), n) || ~CheckVectorUniqueOk(grid, k, k, n)
-        valid = false;
-        return;
-    end
+if ~CheckGridOk(grid, n)
+    valid = false;
+    return;
 end
 
 % No empty cells -> solved
@@ -111,34 +110,29 @@ while changed
 
     changed = false;
 
-    % Go through all cells
-    for r = 1:n
-        for c = 1:n
+    % Go through the empty cells only
+    for idx = find(isnan(grid)).'
 
-            % Only look at empty cells
-            if isnan(grid(r,c))
+        [r, c] = ind2sub([n n], idx);
 
-                % Try 0 and 1
-                zeroOk = CheckValidMove(grid, r, c, 0, n);
-                oneOk  = CheckValidMove(grid, r, c, 1, n);
+        % Try 0 and 1
+        zeroOk = CheckValidMove(grid, r, c, 0, n);
+        oneOk  = CheckValidMove(grid, r, c, 1, n);
 
-                % Neither 0 nor 1 is possible -> error
-                if ~zeroOk && ~oneOk
-                    ok = false;
-                    return;
+        % Neither 0 nor 1 is possible -> error
+        if ~zeroOk && ~oneOk
+            ok = false;
+            return;
 
-                    % Only 0 is possible
-                elseif zeroOk && ~oneOk
-                    grid(r,c) = 0;
-                    changed = true;
+        % Only 0 is possible
+        elseif zeroOk && ~oneOk
+            grid(r,c) = 0;
+            changed = true;
 
-                    % Only 1 is possible
-                elseif ~zeroOk && oneOk
-                    grid(r,c) = 1;
-                    changed = true;
-
-                end
-            end
+        % Only 1 is possible
+        elseif ~zeroOk && oneOk
+            grid(r,c) = 1;
+            changed = true;
         end
     end
 end
@@ -147,7 +141,6 @@ end
 
 
 %% ------------------------------------------------------------------------------------------------------
-
 function ok = CheckValidMove(grid, r, c, v, n)
 
     % Put the value v in the chosen cell
@@ -188,49 +181,52 @@ end
 
 
 %% ------------------------------------------------------------------------------------------------------
-function ok = CheckVectorUniqueOk(grid, r, c, n)
+function ok = CheckVectorUniqueOk(grid, r, c, n) %#ok<INUSD> n kept for the same call as before
 
     ok = true;
 
-    % Check current row against all other rows
+    % Row r: compare it with every row at once
     if ~any(isnan(grid(r,:)))
-        for i = 1:n
-            if i ~= r && ~any(isnan(grid(i,:)))
-                if all(grid(r,:) == grid(i,:))
-                    ok = false;
-                    return;
-                end
-            end
-        end
+        sameRows = all(grid == grid(r,:), 2);   % n x 1, true where row i equals row r
+        ok = sum(sameRows) == 1;                % only row r itself may match
     end
 
-    % Check current column against all other columns
-    if ~any(isnan(grid(:,c)))
-        for i = 1:n
-            if i ~= c && ~any(isnan(grid(:,i)))
-                if all(grid(:,c) == grid(:,i))
-                    ok = false;
-                    return;
-                end
-            end
-        end
+    % Column c: same idea, along the other dimension
+    if ok && ~any(isnan(grid(:,c)))
+        sameCols = all(grid == grid(:,c), 1);   % 1 x n
+        ok = sum(sameCols) == 1;
     end
+
+end
+
+
+%% ------------------------------------------------------------------------------------------------------
+function ok = CheckGridOk(grid, n)
+
+    % Rule 3: too many 0 or 1 in a row (dimension 2) or a column (dimension 1)
+    tooMany = any(sum(grid == 0, 2) > n/2) || any(sum(grid == 1, 2) > n/2) || ...
+              any(sum(grid == 0, 1) > n/2) || any(sum(grid == 1, 1) > n/2);
+
+    % Rule 2: three identical consecutive values, in rows and in columns
+    tripleRow = (grid(:,1:end-2) == grid(:,2:end-1)) & (grid(:,2:end-1) == grid(:,3:end));
+    tripleCol = (grid(1:end-2,:) == grid(2:end-1,:)) & (grid(2:end-1,:) == grid(3:end,:));
+
+    % Rule 4: full rows and full columns must be unique
+    fullRows = grid(all(~isnan(grid), 2), :);
+    fullCols = grid(:, all(~isnan(grid), 1));
+    dupRows  = size(unique(fullRows,   'rows'), 1) < size(fullRows, 1);
+    dupCols  = size(unique(fullCols.', 'rows'), 1) < size(fullCols, 2);
+
+    ok = ~tooMany && ~any(tripleRow(:)) && ~any(tripleCol(:)) && ~dupRows && ~dupCols;
 
 end
 
 %% ------------------------------------------------------------------------------------------------------
 function printGrid(grid)
-     % print the current grid for debugging, '.' for an empty cell
-     % (add printGrid(grid); anywhere in this file to follow the solver)
-     for r = 1:size(grid, 1)
-         for c = 1:size(grid, 2)
-             if isnan(grid(r,c))
-                 fprintf(' .');
-             else
-                 fprintf(' %d', grid(r,c));
-             end
-         end
-         fprintf('\n');
-     end
-     fprintf('\n');
+    % print the current grid for debugging, '.' for an empty cell
+    % (add printGrid(grid); anywhere in this file to follow the solver)
+    s = string(grid);                        % n x n string array: "0", "1", "NaN"
+    s(isnan(grid)) = ".";                    % empty cells -> "."
+    fprintf('%s\n', join(" " + s, "", 2));   % one line per row
+    fprintf('\n');
 end
