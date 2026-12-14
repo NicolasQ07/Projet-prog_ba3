@@ -13,40 +13,37 @@ fig = figure('Visible', 'off', 'Color', 'white');
 hold on;
 
 % Draw the grid
-for k = 0:n
-    plot([0 n], [k k], 'k-', 'LineWidth', 1);
-    plot([k k], [0 n], 'k-', 'LineWidth', 1);
-end
+k = [0:n; 0:n];                       
+x = [zeros(1,n+1); n*ones(1,n+1)];  
+plot([x k], [k x], 'k-', 'LineWidth', 1);
 
 % Display the numbers
-for r = 1:n
-    for c = 1:n
+[C, R] = meshgrid(1:n);
+X = C - 0.5;
+Y = n - R + 0.5;
 
-        x = c - 0.5;
-        y = n - r + 0.5;
-
-        if ~isnan(Original(r,c))
-
-            % Original numbers in black
-            text(x, y, num2str(Original(r,c)), ...
-                'Color', 'black', ...
-                'FontWeight', 'bold', ...
-                'FontSize', 18, ...
-                'HorizontalAlignment', 'center', ...
-                'VerticalAlignment', 'middle');
-
-        elseif feasible && ~isnan(Solution(r,c))
-
-            % Solved numbers in blue
-            text(x, y, num2str(Solution(r,c)), ...
-                'Color', 'blue', ...
-                'FontWeight', 'bold', ...
-                'FontSize', 18, ...
-                'HorizontalAlignment', 'center', ...
-                'VerticalAlignment', 'middle');
-        end
-    end
+maskBlack = ~isnan(Original);                              
+if feasible
+    maskBlue = isnan(Original) & ~isnan(Solution);
+else
+    maskBlue = false(n);
 end
+
+% Original numbers in black
+text(X(maskBlack), Y(maskBlack), string(Original(maskBlack)), ...
+    'Color', 'black', ...
+    'FontWeight', 'bold', ...
+    'FontSize', 18, ...
+    'HorizontalAlignment', 'center', ...
+    'VerticalAlignment', 'middle');
+
+% Solved numbers in blue
+text(X(maskBlue), Y(maskBlue), string(Solution(maskBlue)), ...
+    'Color', 'blue', ...
+    'FontWeight', 'bold', ...
+    'FontSize', 18, ...
+    'HorizontalAlignment', 'center', ...
+    'VerticalAlignment', 'middle');
 
 % Display error message if no solution
 if ~feasible
