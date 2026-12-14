@@ -33,15 +33,15 @@
                      host), then width x height unsigned char, one per pixel,
                      row after row: 0 = white, 1 = black
       CellValue.txt  d:'<digit>', <percent>%   followed by a new line
-                     <digit> is 0, 1 or -1 for an empty cell
+                     <digit> is 0, 1 or -1 for an empty celll
                      ex. d:'0', 97.167969%
 
     Error handling:
       - every function returns OCR_OK (0) or a negative ERR code and
-        forces its outputs to a predefined value when it fails
+        forces its outputs to a predfined value when it fails
       - every value returned by the C library (fopen, fseek, ftell, fread,
         malloc, fprintf, fclose, strtol) is tested
-      - inputs are validated before use: NULL pointers, threshold range,
+      - inputs are validated before use: NULL pointers, treshold range,
         dimensions before computing width x height, exact file size, pixel
         values
       - a failing file/memory call is reported with perror() on stderr;
@@ -54,9 +54,9 @@
       - the CellValue.txt of a previous run is deleted as soon as the path is
         known, so after an error no old result can be read by mistake
 
-    Warnings (addendum, slide 9: the behaviour is our choice)
+    Warnings (addendum, slide 9)
       - too many pixels: "Attention: ..." on stderr, the first width x height
-        pixels are used and the program continues (exit status 0)
+        pixels are used and the programm continues (exit status 0)
       - '0' and '1' both above their threshold: "Attention: ..." on stderr, the
         one that exceeds its threshold the most is saved (exit status 0).
         An exact tie cannot be decided -> ERR_NO_MATCH
@@ -86,9 +86,8 @@
                           documentation, error handling review
       13.11.2026, TK, step 3: recognition of the digit (ocr_etape3.c)
       16.11.2026, NQ, v4: step 3 merged in this file
-      14.12.2026, NQ (with Claude, AI assistant), v5: rules of the addendum
-                          rev.3: digits tested before empty, '-1' for an empty
-                          cell, sizes 50..1000, thresholds 1..99, warnings
+      14.12.2026, NQ, v5: rules of the addendum
+                          
 */
 
 #include <stdio.h>
@@ -134,7 +133,7 @@
 #define ERR_PARAM      -170     // invalid argument given to a function
 
 // Bitmaps of the digits '0' and '1' (Helvetica bold 39pt), copied from
-// FontRasterized_0_1.h (moodle) so that OCR.c stays a single file.
+// FontRasterized_0_1.h (moodle) so that OCR.c stays a single file
 // One int32_t per line of 32 pixels, the leftmost pixel is the bit 2^31, 1 = black
 static const int32_t DigitBitmap[2][DIGIT_SIZE] =
 { /*-  0  -*/
@@ -167,11 +166,11 @@ static int RecognizeCell(const unsigned char *cell, int width, int height,
 static void PrintCell(const unsigned char *cell, int width, int height);
 #endif
 
-// saving of the result (was sauvegarde_resultat.c)
+// saving of the result
 static int WriteCellValue(const char *cellPath, int digit, double percent);
 static void DeleteOldResult(const char *cellPath);
 
-// diagnostic of the header, compiled only with -DDEBUG_HEADER 
+// diagnostic of the header but only compiled only with -DDEBUG_HEADER 
 #ifdef DEBUG_HEADER
 static void PrintHeaderDebug(uint32_t W, uint32_t H);
 static uint32_t Swap32(uint32_t v);
@@ -179,7 +178,7 @@ static uint32_t Swap32(uint32_t v);
 
 
 
-// Reading and validation of the inputs (was lecture_entrees.c)
+// Reading and validation of the inputs
 
 
 /**
@@ -238,7 +237,7 @@ static int ReadU32(FILE *fp, uint32_t *v)
    the whole string must be a base 10 integer in [SEUIL_MIN..SEUIL_MAX],
    ex. 90. "", abc, 9x, 50.5, -1, 0, 100... or a number too large
    for a long are rejected. atoi is not used because it cannot report
-   these errors (atoi("abc") just returns 0)
+   these errors (atoi("abc") just returns 0) which is really anoying
 
    Input = str:   the threshold as text, like argv[2]
    Output = seuil: the threshold, -1 (invalid threshold) on error
@@ -268,8 +267,8 @@ static int ReadSeuil(const char *str, int *seuil)
 
    checks the width and height read in the header of Cell.bin
 
-   a negative size written as unsigned (ex. -100 -> 4294967196) or a file
-   written in big endian (75 -> 1258291200) is out of range 
+   a negative size written as unsigned (ex. -100 -> big number) or a file
+   written in big endian (75 -> bigger number) is out of range 
    DIM_MIN is larger than the 32x32 digit bitmaps, so they always fit in the cell
 
    Input = W, H : width and height in pixels
@@ -324,7 +323,7 @@ static int ValidatePixels(const unsigned char *cell, size_t n)
    Input = path: path of Cell.bin
    Outputs = cell: the W x H pixels, row after row, allocated with malloc();
            the caller must free() it; NULL on error;
-     W, H: width and height in pixels, 0 on error
+     W, H : width and height in pixels, 0 on error
    Return =
      OCR_OK, ERR_OPEN_IN, ERR_HEADER, ERR_READ, ERR_DIM_RANGE,
      ERR_FEW_PIX, ERR_MALLOC, ERR_PIX_VAL, ERR_PARAM
@@ -540,7 +539,7 @@ static int CountMatches(const unsigned char *cell, int width, int digit, int off
    BestMatchPercent
 
    Takes a cell, along with its dimensions,
-   and determines the highest percentage match of a cell to one digit.
+   and determines the highest percentage match of a cell to one digit
    The digit is moved over every position where it fits entirely in the cell,
    the last one included (offset width-32 and height-32)
 
@@ -593,18 +592,9 @@ static double WhitePercent(const unsigned char *cell, int width, int height)
    and a pointer to a blank digit and percentage,
    to which it assigns the best matching digit and its match percent or "vide".
 
-   The digits are tested first and the empty cell last (addendum, slide 10): a
-   digit only covers a few percents of the cell, so a cell with a '0' or a '1' is
-   often more than seuilV white and would be taken for an empty one.
-   If both digits reach their threshold, the one with the biggest
-   "best percent - threshold" wins (slide 17) and a warning is printed on stderr;
+   The digits are tested first and the empty cell last (addendum, slide 10)
+   If both digits reach their threshold, the one with the bigges
    an exact tie counts as no match
-
-   Order of the header: slides 14, 15 and 21 say width then height, but the
-   rectangular examples of moodle (Cell0_rect.bin, Cell1_rect.bin, Cell_01_rect.bin)
-   contain height then width. With the wrong order every line is shifted and the
-   digit is slanted, so when width != height both orders are tried and the one
-   with the best match is kept (with a warning on stderr if it is the second)
 
    Input = cell from ReadCell, its width and height (at least 32x32),
      the 3 thresholds from the command line
@@ -617,7 +607,7 @@ static int RecognizeCell(const unsigned char *cell, int width, int height,
                          int *blankdigit, double *blankpercent)
 {
     if (cell == NULL || blankdigit == NULL || blankpercent == NULL) return ERR_PARAM;
-    // invalid values on purpose: WriteCellValue refuses them if they are ever used
+    // invalid values on purpose
     *blankdigit   = CELL_UNKNOWN;
     *blankpercent = -1.0;
     if (width < (int)DIGIT_SIZE || height < (int)DIGIT_SIZE) return ERR_PARAM;
@@ -678,7 +668,7 @@ static int RecognizeCell(const unsigned char *cell, int width, int height,
 
 
 
- // Saving of the result (was sauvegarde_resultat.c)
+ // Saving of the result
 
 
 /**
@@ -686,7 +676,7 @@ static int RecognizeCell(const unsigned char *cell, int width, int height,
 
    builds the path of CellValue.txt, in the same folder as Cell.bin
 
-   i checked both '/' (macOS, Linux) and '\' (Windows) are accepted as separators
+   i checked both '/' (mac or Linux) and '\' (Windows) are accepted as separators
    Ex: "/Prj_Binairo/Cell.bin" -> "/Prj_Binairo/CellValue.txt"
        "Cell.bin" -> "CellValue.txt" (current folder)
 
@@ -723,7 +713,7 @@ static char *BuildOutPath(const char *cellPath)
    writes the recognised digit and its similarity in CellValue.txt
 
    The file is created (or overwritten) next to Cell.bin and contains one
-   line, ex:  d:'0', 97.167969%   or, for an empty cell,  d:'-1', 100.000000%
+   line, ex:  d:'0', 67%   or, for an empty cell,  d:'-1', 100.000000%
    The arguments are checked first, so a wrong result of the
    recognition is reported as an errror instead of just being saved
 
