@@ -1,5 +1,5 @@
 CC      = cc
-CFLAGS  = -std=c11 -Wall -Wextra -Wpedantic -Wconversion -g -O0
+CFLAGS  = -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wvla -g -O2
 LDFLAGS =
 
 .PHONY: all test test_ocr clean fichiers memcheck
@@ -30,7 +30,7 @@ test_ocr: test
 memcheck: OCR fichiers
 	@for f in tests/*.bin; do \
 	    valgrind --error-exitcode=9 --leak-check=full \
-	             --errors-for-leak-kinds=all -q ./OCR $$f 90 90 90 > /dev/null 2>&1; \
+	             --errors-for-leak-kinds=all -q ./OCR $$f 88 90 90 > /dev/null 2>&1; \
 	    if [ $$? -eq 9 ]; then echo "  >>> PROBLEME sur $$f"; fi; \
 	done
 

@@ -51,30 +51,51 @@ print("Generation des fichiers de test :")
 # --- cas valides -------------------------------------------------
 gen('t_ok.bin',        75, 75, 75*75, motif=cadre(75, 75))
 gen('t_nonsquare.bin', 75, 71, 75*71)
-gen('t_min32.bin',     32, 32, 32*32)
-gen('t_max100.bin',   100,100, 100*100)
+gen('t_min50.bin',     50, 50, 50*50)
+gen('t_max1000.bin', 1000,1000, 1000*1000)
 
 # --- reconnaissance des chiffres (etape 3) -----------------------
 gen('t_chiffre0.bin',    75, 75, 75*75, motif=chiffre(0, 75, 21, 21))
 gen('t_chiffre1.bin',    75, 75, 75*75, motif=chiffre(1, 75, 21, 21))
-gen('t_chiffre0_32.bin', 32, 32, 32*32, motif=chiffre(0, 32, 0, 0))    # une seule position
-gen('t_chiffre1_44.bin', 44, 44, 44*44, motif=chiffre(1, 44, 12, 12))  # derniere position
+gen('t_chiffre0_50.bin', 50, 50, 50*50, motif=chiffre(0, 50, 0, 0))    # premiere position
+gen('t_chiffre1_50.bin', 50, 50, 50*50, motif=chiffre(1, 50, 18, 18))  # derniere position
 gen('t_chiffre0_bas.bin', 75, 71, 75*71, motif=chiffre(0, 75, 43, 39)) # derniere position, non carree
+# entete dans l'ordre hauteur, largeur comme Cell0_rect.bin et Cell1_rect.bin (moodle)
+gen('t_hl0.bin',         58, 67, 58*67, motif=chiffre(0, 67, 23, 17))
+gen('t_hl1.bin',         62, 68, 62*68, motif=chiffre(1, 68, 25, 18))
+gen('t_hl1_74.bin',      74, 75, 74*75, motif=chiffre(1, 75, 20, 18))  # 1 px d'ecart seulement
+gen('t_lh0_74.bin',      75, 74, 75*74, motif=chiffre(0, 75, 20, 18))  # ordre des slides
 gen('t_noir.bin',        75, 75, 75*75, motif=lambda i: 1)
+gen('t_chiffre0_200.bin', 200, 200, 200*200, motif=chiffre(0, 200, 90, 90))  # grande case, 98.6% blanche
+
+def deux(i):
+    """un '0' parfait a gauche et un '1' a droite, case de 100 x 60"""
+    return chiffre(0, 100, 5, 14)(i) or chiffre(1, 100, 60, 14)(i)
+gen('t_deux.bin',       100, 60, 100*60, motif=deux)                         # egalite parfaite
+gen('t_deux_1abime.bin', 100, 60, 100*60,                                    # le '1' a des pixels faux
+    motif=lambda i: 0 if 60 <= i % 100 < 92 and i // 100 in (40, 41) else deux(i))
+
+def smiley(i):
+    """cercle, deux yeux et une bouche : ni 0, ni 1, ni vide"""
+    l, c = divmod(i, 75)
+    y, x = l - 37, c - 37
+    r = (x*x + y*y) ** 0.5
+    return 1 if 22 <= r <= 27 or (8 <= r <= 14 and y > 4) or (abs(abs(x) - 9) <= 3 and abs(y + 9) <= 3) else 0
+gen('t_smiley.bin',      75, 75, 75*75, motif=smiley)
 
 # --- dimensions hors bornes -------------------------------------
 gen('t_zero.bin',       0, 75, 0)
-gen('t_sous10.bin',     9, 75, 9*75)
-gen('t_sur100.bin',   101, 75, 101*75)
+gen('t_49.bin',        49, 75, 49*75)
+gen('t_h49.bin',       75, 49, 75*49)
+gen('t_1001.bin',    1001, 75, 1001*75)
+gen('t_h1001.bin',     75, 1001, 75*1001)
 gen('t_neg100.bin', 4294967196, 75, 100)
-
-# --- dimensions trop petites pour le bitmap 32x32 ---------------
-gen('t_31.bin',        31, 50, 31*50)
-gen('t_20.bin',        20, 20, 20*20)
 
 # --- incoherence taille / entete --------------------------------
 gen('t_manque.bin',    75, 75, 5000)
+gen('t_manque1.bin',   75, 75, 75*75 - 1)
 gen('t_trop.bin',      75, 75, 6000)
+gen('t_trop0.bin',     75, 75, 75*75 + 1, motif=lambda i: chiffre(0, 75, 21, 21)(i) if i < 75*75 else 7)
 gen('t_entete.bin',    75, 75, 0)
 
 # --- valeur de pixel invalide (un pixel = 2) ---------------------

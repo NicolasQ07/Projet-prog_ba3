@@ -12,7 +12,11 @@
 		<Property Name="server.vi.callsEnabled" Type="Bool">true</Property>
 		<Property Name="server.vi.propertiesEnabled" Type="Bool">true</Property>
 		<Property Name="specify.custom.address" Type="Bool">false</Property>
-		<Item Name="ReadBinairo.vi" Type="VI" URL="../ReadBinairo.vi"/>
+		<Item Name="BinairoSolver.vi" Type="VI" URL="../BinairoSolver.vi"/>
+		<Item Name="FindLines.vi" Type="VI" URL="../FindLines.vi"/>
+		<Item Name="RunOCR.vi" Type="VI" URL="../RunOCR.vi"/>
+		<Item Name="SelectCell.vi" Type="VI" URL="../SelectCell.vi"/>
+		<Item Name="WriteCellBin.vi" Type="VI" URL="../WriteCellBin.vi"/>
 		<Item Name="Dependencies" Type="Dependencies"/>
 		<Item Name="Build Specifications" Type="Build"/>
 	</Item>

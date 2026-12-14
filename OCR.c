@@ -9,20 +9,22 @@
 
         ./OCR '<path>/Cell.bin' <seuilVide> <seuil0> <seuil1>
 
-    The 3 thresholds are integers in [0..100] (percent of similar pixels)
+    The 3 thresholds are integers in [1..99] (percent of similar pixels),
+    88 90 90 for this project (addendum, slide 10)
 
     Steps (project slide 17)
       1) read the header of Cell.bin (width, height) and validate it
       2) read the width x height pixels in one go into a malloc'ed array
-      3) recognise '0', '1' or empty (slides 7 to 9 and 17):
-         - empty first: the cell is empty if its percentage of white pixels
-           is >= seuilVide
-         - otherwise each 32x32 digit bitmap is moved over the cell, 1 pixel
-           at a time, and the best percentage of identical pixels (black and
-           white, out of 32x32) is kept for each digit
+      3) recognise '0', '1' or empty (slides 7 to 9 and 17, then the order
+         of the addendum, slide 10: the digits first, empty last):
+         - each 32x32 digit bitmap is moved over the cell, 1 pixel at a time,
+           and the best percentage of identical pixels (black and white, out
+           of 32x32) is kept for each digit
          - a digit is kept if its best percentage is >= its threshold; if both
            are kept, the one that exceeds its threshold the most wins
-         - neither empty nor a digit above its threshold -> ERR_NO_MATCH
+         - no digit kept: the cell is empty if its percentage of white pixels
+           is >= seuilVide
+         - neither a digit nor empty -> ERR_NO_MATCH
       4) save the digit and its similarity in CellValue.txt, created in the
          same folder as Cell.bin
 
@@ -31,6 +33,8 @@
                      host), then width x height unsigned char, one per pixel,
                      row after row: 0 = white, 1 = black
       CellValue.txt  d:'<digit>', <percent>%   followed by a new line
+                     <digit> is 0, 1 or -1 for an empty cell
+                     ex. d:'0', 97.167969%
 
     Error handling:
       - every function returns OCR_OK (0) or a negative ERR code and
@@ -47,6 +51,21 @@
         truncated to 8 bits, so Labview sees 256 + code (ex. -110 -> 146);
         on Windows it stays -110.
         All the codes below remain distinct and non-zero after truncation
+      - the CellValue.txt of a previous run is deleted as soon as the path is
+        known, so after an error no old result can be read by mistake
+
+    Warnings (addendum, slide 9: the behaviour is our choice)
+      - too many pixels: "Attention: ..." on stderr, the first width x height
+        pixels are used and the program continues (exit status 0)
+      - '0' and '1' both above their threshold: "Attention: ..." on stderr, the
+        one that exceeds its threshold the most is saved (exit status 0).
+        An exact tie cannot be decided -> ERR_NO_MATCH
+      - header with the height before the width, as in the rectangular examples
+        of moodle: "Attention: ..." on stderr, the digit is recognised anyway
+        (exit status 0)
+      - neither '0', '1' nor empty (ex. a smiley): ERR_NO_MATCH, nothing is
+        saved. We stop instead of guessing, a wrong digit would give a wrong
+        solution of the whole Binairo
 
     Dependency
       C standard library only (C11).
@@ -57,7 +76,7 @@
     Authors
       Nicolas Quintane, Tetyana Kulakova
 
-    16.11.2026, v4
+    14.12.2026, v5
 
     Revision
       23.09.2026, TK, reading of Cell.bin (OCR_Teutch.c)
@@ -67,6 +86,9 @@
                           documentation, error handling review
       13.11.2026, TK, step 3: recognition of the digit (ocr_etape3.c)
       16.11.2026, NQ, v4: step 3 merged in this file
+      14.12.2026, NQ (with Claude, AI assistant), v5: rules of the addendum
+                          rev.3: digits tested before empty, '-1' for an empty
+                          cell, sizes 50..1000, thresholds 1..99, warnings
 */
 
 #include <stdio.h>
@@ -81,30 +103,32 @@
 
 
 #define HEADER_SIZE      8L     // width + height, 2 x uint32_t in bytes  
-#define DIM_MIN         10u     // accepted width/height, in pixels       
-#define DIM_MAX        100u
+#define DIM_MIN         50u     // accepted width/height, in pixels
+#define DIM_MAX       1000u     //   (addendum, slide 9)
 #define DIGIT_SIZE      32u     // the digit bitmaps are 32 x 32 pixels   
-#define SEUIL_MIN        0L     // accepted thresholds, in percent        
-#define SEUIL_MAX      100L
+#define SEUIL_MIN        1L     // accepted thresholds, in percent
+#define SEUIL_MAX       99L     //   (addendum, slide 9)
 
 #define OUT_FILE   "CellValue.txt"
+
+// Values of a cell, besides 0 and 1
+#define CELL_EMPTY      -1      // empty cell, saved as d:'-1'
+#define CELL_UNKNOWN    -2      // nothing recognised, never saved
 
 //Error codes, returned by the functions and by main (exit status).
 //  The values are part of the interface with Labview, so dont chnage them
 
 #define OCR_OK            0     //no error                               
 #define ERR_ARGS       -100     // wrong number of command line arguments
-#define ERR_SEUIL      -105     // threshold not an integer in 0..100
+#define ERR_SEUIL      -105     // threshold not an integer in 1..99
 #define ERR_OPEN_IN    -110     // Cell.bin cannot be opened              
 #define ERR_HEADER     -115     // Cell.bin shorter than its header       
-#define ERR_DIM_RANGE  -120     // width or height outside 10..100        
-#define ERR_DIM_SMALL  -125     // cell smaller than the 32x32 digits     
+#define ERR_DIM_RANGE  -120     // width or height outside 50..1000
 #define ERR_MALLOC     -130     // memory allocation failed       
 #define ERR_READ       -135     // I/O error while reading Cell.bin  
 #define ERR_FEW_PIX    -140     // fewer than width x heght pixels 
-#define ERR_MANY_PIX   -145     // more than width x height pixels
 #define ERR_PIX_VAL    -150     // a pixel is neither 0 nor 1
-#define ERR_NO_MATCH   -155     // neither empty nor a digit above its threshold
+#define ERR_NO_MATCH   -155     // neither a digit above its threshold nor empty
 #define ERR_OPEN_OUT   -160     // CellValue.txt cannot be created
 #define ERR_WRITE      -165     // error while writing CellValue.txt
 #define ERR_PARAM      -170     // invalid argument given to a function
@@ -138,13 +162,14 @@ static const char *ErrorMsg(int err);
 // recognition of the digit, step 3 (was ocr_etape3.c)
 static int RecognizeCell(const unsigned char *cell, int width, int height,
                          int seuilV, int seuil0, int seuil1,
-                         char *blankdigit, double *blankpercent);
+                         int *blankdigit, double *blankpercent);
 #ifdef DEBUG_CELL
 static void PrintCell(const unsigned char *cell, int width, int height);
 #endif
 
 // saving of the result (was sauvegarde_resultat.c)
-static int WriteCellValue(const char *cellPath, char digit, double percent);
+static int WriteCellValue(const char *cellPath, int digit, double percent);
+static void DeleteOldResult(const char *cellPath);
 
 // diagnostic of the header, compiled only with -DDEBUG_HEADER 
 #ifdef DEBUG_HEADER
@@ -188,7 +213,7 @@ static long FileSize(FILE *fp)
 
    the value is copied as is, so the file must have the same endianness
    as the host (little endian on x86 and Apple silicon i think)
-   a big edian file is still detected, its dimensions fall outside 10 to 100 though
+   a big edian file is still detected, its dimensions fall outside 50 to 1000 though
 
    Input = fp: Cell.bin, opened in binary mode
    Output = v:  the value read, 0 on error
@@ -211,7 +236,7 @@ static int ReadU32(FILE *fp, uint32_t *v)
    converts one threshold of the command line into an integer
 
    the whole string must be a base 10 integer in [SEUIL_MIN..SEUIL_MAX],
-   ex. 90, "", abc, 9x, 50.5, -1, 101... or a number too large
+   ex. 90. "", abc, 9x, 50.5, -1, 0, 100... or a number too large
    for a long are rejected. atoi is not used because it cannot report
    these errors (atoi("abc") just returns 0)
 
@@ -245,17 +270,15 @@ static int ReadSeuil(const char *str, int *seuil)
 
    a negative size written as unsigned (ex. -100 -> 4294967196) or a file
    written in big endian (75 -> 1258291200) is out of range 
-   the cell must also be at least as large as the 32x32 digit bitmaps, otherwise
-   the digit cannot be moved over it
+   DIM_MIN is larger than the 32x32 digit bitmaps, so they always fit in the cell
 
    Input = W, H : width and height in pixels
-   Return = OCR_OK, ERR_DIM_RANGE (outside 10..100), ERR_DIM_SMALL (below 32)
+   Return = OCR_OK, ERR_DIM_RANGE (outside 50..1000)
 */
 static int ValidateDim(uint32_t W, uint32_t H)
 {
     if (W < DIM_MIN     || W > DIM_MAX)     return ERR_DIM_RANGE;
     if (H < DIM_MIN     || H > DIM_MAX)     return ERR_DIM_RANGE;
-    if (W < DIGIT_SIZE  || H < DIGIT_SIZE)  return ERR_DIM_SMALL;
     return OCR_OK;
 }
 
@@ -286,9 +309,10 @@ static int ValidatePixels(const unsigned char *cell, size_t n)
    a dynamic array. The most important of all our functions probably
 
    Order of the checks:
-     header present then we check dimensions in range then if file holds exactly
+     header present then we check dimensions in range then if file holds at least
      8 + W x H bytes then again malloc then reads pixels in one fread and finally check
       every pixel is 0 or 1.
+   Too many pixels is only a warning: the first W x H pixels are used
    The dimensions are validated before W x H is computed, so a corrupted
    header (65536 x 65536) cant overflow the product
 
@@ -303,8 +327,7 @@ static int ValidatePixels(const unsigned char *cell, size_t n)
      W, H: width and height in pixels, 0 on error
    Return =
      OCR_OK, ERR_OPEN_IN, ERR_HEADER, ERR_READ, ERR_DIM_RANGE,
-     ERR_DIM_SMALL, ERR_FEW_PIX, ERR_MANY_PI, ERR_MALLOC, ERR_PIX_VAL,
-     ERR_PARAM
+     ERR_FEW_PIX, ERR_MALLOC, ERR_PIX_VAL, ERR_PARAM
 */
 static int ReadCell(const char *path, unsigned char **cell,
                     uint32_t *W, uint32_t *H)
@@ -351,10 +374,13 @@ static int ReadCell(const char *path, unsigned char **cell,
     err = ValidateDim(*W, *H);
     if (err != OCR_OK) goto cleanup;
 
-    // again, W, H <= 100 here so the product cannot overflow a long
+    // again, W, H <= 1000 here so the product cannot overflow a long
     attendu = HEADER_SIZE + (long)(*W) * (long)(*H);
     if (taille < attendu) { err = ERR_FEW_PIX;  goto cleanup; }
-    if (taille > attendu) { err = ERR_MANY_PIX; goto cleanup; }
+    if (taille > attendu) {
+        fprintf(stderr, "Attention: %ld pixels en trop dans le fichier, ignores\n",
+                taille - attendu);
+    }
 
     n   = (size_t)(*W) * (size_t)(*H);
     buf = malloc(n);
@@ -404,17 +430,15 @@ static const char *ErrorMsg(int err)
     switch (err) {
         case OCR_OK:        return "ok";
         case ERR_ARGS:      return "nombre de parametres incorrect (chemin + 3 seuils)";
-        case ERR_SEUIL:     return "seuil invalide (entier 0..100 attendu)";
+        case ERR_SEUIL:     return "seuil invalide (entier 1..99 attendu)";
         case ERR_OPEN_IN:   return "Cell.bin introuvable ou illisible";
         case ERR_HEADER:    return "entete absente ou tronquee";
-        case ERR_DIM_RANGE: return "dimensions hors bornes [10..100]";
-        case ERR_DIM_SMALL: return "case trop petite pour un bitmap 32x32";
+        case ERR_DIM_RANGE: return "dimensions hors bornes [50..1000]";
         case ERR_MALLOC:    return "echec d'allocation memoire";
         case ERR_READ:      return "erreur de lecture dans Cell.bin";
         case ERR_FEW_PIX:   return "pas assez de pixels dans le fichier";
-        case ERR_MANY_PIX:  return "trop de pixels dans le fichier";
         case ERR_PIX_VAL:   return "pixel different de 0 ou 1";
-        case ERR_NO_MATCH:  return "valeur de la case pas reconnue";
+        case ERR_NO_MATCH:  return "valeur de la case pas reconnue (ni 0, ni 1, ni vide)";
         case ERR_OPEN_OUT:  return "CellValue.txt ne peut pas etre cree";
         case ERR_WRITE:     return "erreur d'ecriture dans CellValue.txt";
         case ERR_PARAM:     return "parametre de fonction invalide (erreur interne)";
@@ -569,48 +593,87 @@ static double WhitePercent(const unsigned char *cell, int width, int height)
    and a pointer to a blank digit and percentage,
    to which it assigns the best matching digit and its match percent or "vide".
 
-   The empty test is done first (slide 9). If both digits reach their threshold,
-   the one with the biggest "best percent - threshold" wins (slide 17);
+   The digits are tested first and the empty cell last (addendum, slide 10): a
+   digit only covers a few percents of the cell, so a cell with a '0' or a '1' is
+   often more than seuilV white and would be taken for an empty one.
+   If both digits reach their threshold, the one with the biggest
+   "best percent - threshold" wins (slide 17) and a warning is printed on stderr;
    an exact tie counts as no match
+
+   Order of the header: slides 14, 15 and 21 say width then height, but the
+   rectangular examples of moodle (Cell0_rect.bin, Cell1_rect.bin, Cell_01_rect.bin)
+   contain height then width. With the wrong order every line is shifted and the
+   digit is slanted, so when width != height both orders are tried and the one
+   with the best match is kept (with a warning on stderr if it is the second)
 
    Input = cell from ReadCell, its width and height (at least 32x32),
      the 3 thresholds from the command line
-   Outputs = *blankdigit: '0', '1' or ' ' (empty), '?' on error
+   Outputs = *blankdigit: 0, 1 or CELL_EMPTY, CELL_UNKNOWN on error
      *blankpercent: match percent of the digit or white percent if empty, -1 on error
    Return = OCR_OK, ERR_NO_MATCH, ERR_PARAM
 */
 static int RecognizeCell(const unsigned char *cell, int width, int height,
                          int seuilV, int seuil0, int seuil1,
-                         char *blankdigit, double *blankpercent)
+                         int *blankdigit, double *blankpercent)
 {
     if (cell == NULL || blankdigit == NULL || blankpercent == NULL) return ERR_PARAM;
     // invalid values on purpose: WriteCellValue refuses them if they are ever used
-    *blankdigit   = '?';
+    *blankdigit   = CELL_UNKNOWN;
     *blankpercent = -1.0;
     if (width < (int)DIGIT_SIZE || height < (int)DIGIT_SIZE) return ERR_PARAM;
 
-    double whitepercent = WhitePercent(cell, width, height);
+    double bestmatch0 = BestMatchPercent(cell, width, height, 0);
+    double bestmatch1 = BestMatchPercent(cell, width, height, 1);
+    int swapped = 0;
 
+    if (width != height){
+        // same pixels, but read as height then width: keep the order that matches best
+        double swapped0 = BestMatchPercent(cell, height, width, 0);
+        double swapped1 = BestMatchPercent(cell, height, width, 1);
+        double best        = (bestmatch0 > bestmatch1) ? bestmatch0 : bestmatch1;
+        double bestswapped = (swapped0   > swapped1)   ? swapped0   : swapped1;
+        if (bestswapped > best){
+            bestmatch0 = swapped0;
+            bestmatch1 = swapped1;
+            swapped = 1;
+        }
+    }
+
+    int is0 = bestmatch0 >= seuil0;
+    int is1 = bestmatch1 >= seuil1;
+
+    if (is0 && is1){
+        fprintf(stderr, "Attention: 0 (%f%%) et 1 (%f%%) au-dessus de leur seuil\n",
+                bestmatch0, bestmatch1);
+        // keep only the one that exceeds its threshold the most
+        is0 = bestmatch0-seuil0 > bestmatch1-seuil1;
+        is1 = bestmatch1-seuil1 > bestmatch0-seuil0;
+        //a tie between 0 and 1 counts as no match.
+        if (!is0 && !is1) return ERR_NO_MATCH;
+    }
+    if (swapped && (is0 || is1)){
+        fprintf(stderr, "Attention: entete dans l'ordre hauteur, largeur\n");
+    }
+
+    if (is0){
+        *blankdigit = 0;
+        *blankpercent = bestmatch0;
+        return OCR_OK;
+    }
+    if (is1){
+        *blankdigit = 1;
+        *blankpercent = bestmatch1;
+        return OCR_OK;
+    }
+
+    // no digit: is the cell empty ?
+    double whitepercent = WhitePercent(cell, width, height);
     if (whitepercent >= seuilV){
-        *blankdigit = ' ';
+        *blankdigit = CELL_EMPTY;
         *blankpercent = whitepercent;
         return OCR_OK;
     }
-    double bestmatch0 = BestMatchPercent(cell, width, height, 0);
-    double bestmatch1 = BestMatchPercent(cell, width, height, 1);
-    if (bestmatch0 >= seuil0 && bestmatch0-seuil0 > bestmatch1-seuil1){
-        *blankdigit = '0';
-        *blankpercent = bestmatch0;
-    }
-    else if (bestmatch1 >= seuil1 && bestmatch1-seuil1 > bestmatch0-seuil0){
-        *blankdigit = '1';
-        *blankpercent = bestmatch1;
-    }
-    else {
-        //a tie between 0 and 1 counts as no match.
-        return ERR_NO_MATCH;
-    }
-    return OCR_OK;
+    return ERR_NO_MATCH;
 }
 
 
@@ -660,24 +723,24 @@ static char *BuildOutPath(const char *cellPath)
    writes the recognised digit and its similarity in CellValue.txt
 
    The file is created (or overwritten) next to Cell.bin and contains one
-   line, ex:  d:'0', 67%
+   line, ex:  d:'0', 97.167969%   or, for an empty cell,  d:'-1', 100.000000%
    The arguments are checked first, so a wrong result of the
    recognition is reported as an errror instead of just being saved
 
    Inputs = cellPath: path of Cell.bin, gives the folder of CellValue.txt
-     digit: '0', '1' or ' ' (empty cell)
+     digit: 0, 1 or CELL_EMPTY
      percent: similarity in [0..100]
    Return =
      OCR_OK, ERR_MALLOC, ERR_OPEN_OUT, ERR_WRITE, ERR_PARAM
 */
-static int WriteCellValue(const char *cellPath, char digit, double percent)
+static int WriteCellValue(const char *cellPath, int digit, double percent)
 {
     FILE *fp;
     char *outPath;
     int   err = OCR_OK;
 
     if (cellPath == NULL)                              return ERR_PARAM;
-    if (digit != '0' && digit != '1' && digit != ' ') return ERR_PARAM;
+    if (digit != 0 && digit != 1 && digit != CELL_EMPTY) return ERR_PARAM;
     // written this way it also rejects nan (any comparison with nan is false)
     if (!(percent >= 0.0 && percent <= 100.0))         return ERR_PARAM;
 
@@ -694,7 +757,7 @@ static int WriteCellValue(const char *cellPath, char digit, double percent)
         return ERR_OPEN_OUT;
     }
 
-    if (fprintf(fp, "d:'%c', %.4f%%\n", digit, percent) < 0) {
+    if (fprintf(fp, "d:'%d', %f%%\n", digit, percent) < 0) {
         perror(outPath);
         err = ERR_WRITE;
     }
@@ -706,6 +769,29 @@ static int WriteCellValue(const char *cellPath, char digit, double percent)
 
     free(outPath);
     return err;
+}
+
+
+/**
+   DeleteOldResult
+
+   deletes the CellValue.txt of a previous run, if there is one: if this run
+   fails, no old result is left that could be read as the new one
+
+   A failure is not an error: either the file does not exist (normal), or the
+   folder is read-only and WriteCellValue will report it
+
+   Input = cellPath: path of Cell.bin, gives the folder of CellValue.txt
+*/
+static void DeleteOldResult(const char *cellPath)
+{
+    char *outPath = BuildOutPath(cellPath);
+
+    if (outPath == NULL) return;
+    if (strcmp(outPath, cellPath) != 0) {       // never delete the input file
+        (void)remove(outPath);
+    }
+    free(outPath);
 }
 
 
@@ -766,6 +852,8 @@ int main (int argc, const char *argv[]){
   //argv[0] = nom du programme, [1] = chemin (Cell.bin), [2] = chaine (seuil pour vide, "seuilV" '90'), [3] = seuil 0, [4] = seuil 1
   const char *path = argv[1];
 
+  DeleteOldResult(path);
+
   int seuilV = 0, seuil0 = 0, seuil1 = 0;
 
   int err = ReadSeuil(argv[2], &seuilV);
@@ -795,7 +883,7 @@ int main (int argc, const char *argv[]){
   PrintCell(Cell, (int)largeur, (int)hauteur);
 #endif
 
-  char   chiffre     = ' ';
+  int    chiffre     = CELL_UNKNOWN;
   double pourcentage = 0.0;
 
   err = RecognizeCell(Cell, (int)largeur, (int)hauteur, seuilV, seuil0, seuil1, &chiffre, &pourcentage);
@@ -811,6 +899,6 @@ int main (int argc, const char *argv[]){
     return err;
   }
 
-  printf("d:'%c', %.4f%%\n", chiffre, pourcentage);
+  printf("d:'%d', %f%%\n", chiffre, pourcentage);
   return OCR_OK;
 }
