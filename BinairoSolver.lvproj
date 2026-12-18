@@ -16,6 +16,7 @@
 		<Item Name="FindLines.vi" Type="VI" URL="../FindLines.vi"/>
 		<Item Name="RunOCR.vi" Type="VI" URL="../RunOCR.vi"/>
 		<Item Name="SelectCell.vi" Type="VI" URL="../SelectCell.vi"/>
+		<Item Name="SolveMatlab.vi" Type="VI" URL="../SolveMatlab.vi"/>
 		<Item Name="WriteCellBin.vi" Type="VI" URL="../WriteCellBin.vi"/>
 		<Item Name="Dependencies" Type="Dependencies"/>
 		<Item Name="Build Specifications" Type="Build"/>

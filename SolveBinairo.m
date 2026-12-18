@@ -19,9 +19,9 @@
 %     SOLUTION  grid solved or last partially solved grid
 %     SOLVED    true if a full and valid solution is found, false if the grid
 %               has no solution or is not a Binairo (not square, odd size,
-%               value other than 0, 1 or NaN)
+%               value other than 0, 1 or NaN, completely empty)
 %
-%   Mya Bennani, Nicolas Quintane, Tetyana Kulakova, v. 14.12.2026
+%   Mya Bennani, later modified by Tetyana Kulakova, v. 18.12.2026
 %     07.10.2026, MB, solver and checks
 %     23.11.2026, NQ, every row and column checked, also the full ones
 %     24.11.2026, NQ, check of the input grid, printGrid, header
@@ -34,8 +34,9 @@ function [grid, valid] = SolveBinairo(grid)
 n = size(grid, 1);
 
 % A Binairo must be square, of even size, and only contain 0, 1 or NaN
+% An empty one is refused: it has many solutions and takes forever from 14x14
 if n == 0 || size(grid, 2) ~= n || mod(n, 2) ~= 0 || ...
-        any(~isnan(grid(:)) & grid(:) ~= 0 & grid(:) ~= 1)
+        any(~isnan(grid(:)) & grid(:) ~= 0 & grid(:) ~= 1) || all(isnan(grid(:)))
     valid = false;
     return;
 end

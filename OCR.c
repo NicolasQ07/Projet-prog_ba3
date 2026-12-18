@@ -53,6 +53,7 @@
         All the codes below remain distinct and non-zero after truncation
       - the CellValue.txt of a previous run is deleted as soon as the path is
         known, so after an error no old result can be read by mistake
+        (a write-protected one is kept and gives ERR_OPEN_OUT)
 
     Warnings (addendum, slide 9)
       - too many pixels: "Attention: ..." on stderr, the first width x height
@@ -87,6 +88,7 @@
       13.11.2026, TK, step 3: recognition of the digit (ocr_etape3.c)
       16.11.2026, NQ, v4: step 3 merged in this file
       14.12.2026, NQ, v5: rules of the addendum
+      18.12.2026, NQ, v5.2: write-protected CellValue.txt is an error
                           
 */
 
@@ -770,16 +772,23 @@ static int WriteCellValue(const char *cellPath, int digit, double percent)
 
    A failure is not an error: either the file does not exist (normal), or the
    folder is read-only and WriteCellValue will report it
+   On macOS/Linux remove() also deletes a read-only file, so the file is first
+   opened for writing: if this is refused it is kept, WriteCellValue reports it
 
    Input = cellPath: path of Cell.bin, gives the folder of CellValue.txt
 */
 static void DeleteOldResult(const char *cellPath)
 {
     char *outPath = BuildOutPath(cellPath);
+    FILE *fp;
 
     if (outPath == NULL) return;
     if (strcmp(outPath, cellPath) != 0) {       // never delete the input file
-        (void)remove(outPath);
+        fp = fopen(outPath, "r+");              // "r+" changes nothing in the file
+        if (fp != NULL) {
+            (void)fclose(fp);
+            (void)remove(outPath);
+        }
     }
     free(outPath);
 }

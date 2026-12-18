@@ -1,6 +1,7 @@
 
 % Solve.m
 % Main script for the Binairo project
+% Mya Bennani, later modified by Tetyana Kulakova
 
 clear;
 clc;

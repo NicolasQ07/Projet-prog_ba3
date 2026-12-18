@@ -1,4 +1,6 @@
 
+% Mya Bennani, later modified by Tetyana Kulakova
+
 function DisplayBinairo(Original, Solution, file, feasible)
 
 n = size(Original, 1);
