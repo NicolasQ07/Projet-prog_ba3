@@ -161,10 +161,10 @@ attention_ 0  "'0' + 1 pixel"      t_trop0.bin 88 90 90
 attention_ 0  "'0' et '1' abime"   t_deux_1abime.bin 88 90 90
 attention_ 0  "'0', seuils bas 70" t_chiffre0.bin 88 70 70
 attention_ 1  "'1', seuils bas 70" t_chiffre1.bin 88 70 70
-attention_ 0  "'0', entete H puis L" t_hl0.bin 88 90 90
-attention_ 1  "'1', entete H puis L" t_hl1.bin 88 90 90
-attention_ 1  "'1', H=74 puis L=75" t_hl1_74.bin 88 90 90
-reconnu    0  "'0', L=75 puis H=74" t_lh0_74.bin 88 90 90
+reconnu    0  "'0', entete H puis L" t_hl0.bin 88 90 90
+reconnu    1  "'1', entete H puis L" t_hl1.bin 88 90 90
+reconnu    1  "'1', H=74 puis L=75" t_hl1_74.bin 88 90 90
+attention_ 0  "'0', L=75 puis H=74" t_lh0_74.bin 88 90 90
 check    -155 "'0' et '1' a egalite" t_deux.bin 88 90 90
 
 echo ""

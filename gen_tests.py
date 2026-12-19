@@ -7,12 +7,12 @@ DOSSIER = "tests"
 os.makedirs(DOSSIER, exist_ok=True)
 
 def gen(nom, W, H, nb_pixels, swap=False, motif=None):
-    """Ecrit un fichier : entete (W,H) puis nb_pixels octets."""
+    """Ecrit un fichier : entete (H,W) puis nb_pixels octets."""
     fmt = '>I' if swap else '<I'
     chemin = os.path.join(DOSSIER, nom)
     with open(chemin, 'wb') as f:
-        f.write(struct.pack(fmt, W))
         f.write(struct.pack(fmt, H))
+        f.write(struct.pack(fmt, W))
         if motif is None:
             f.write(bytes(nb_pixels))
         else:
@@ -60,11 +60,11 @@ gen('t_chiffre1.bin',    75, 75, 75*75, motif=chiffre(1, 75, 21, 21))
 gen('t_chiffre0_50.bin', 50, 50, 50*50, motif=chiffre(0, 50, 0, 0))    # premiere position
 gen('t_chiffre1_50.bin', 50, 50, 50*50, motif=chiffre(1, 50, 18, 18))  # derniere position
 gen('t_chiffre0_bas.bin', 75, 71, 75*71, motif=chiffre(0, 75, 43, 39)) # derniere position, non carree
-# entete dans l'ordre hauteur, largeur comme Cell0_rect.bin et Cell1_rect.bin (moodle)
-gen('t_hl0.bin',         58, 67, 58*67, motif=chiffre(0, 67, 23, 17))
-gen('t_hl1.bin',         62, 68, 62*68, motif=chiffre(1, 68, 25, 18))
-gen('t_hl1_74.bin',      74, 75, 74*75, motif=chiffre(1, 75, 20, 18))  # 1 px d'ecart seulement
-gen('t_lh0_74.bin',      75, 74, 75*74, motif=chiffre(0, 75, 20, 18))  # ordre des slides
+# entete hauteur, largeur (slides rev. 4) comme Cell0_rect.bin et Cell1_rect.bin (moodle)
+gen('t_hl0.bin',         67, 58, 58*67, motif=chiffre(0, 67, 23, 17))
+gen('t_hl1.bin',         68, 62, 62*68, motif=chiffre(1, 68, 25, 18))
+gen('t_hl1_74.bin',      75, 74, 74*75, motif=chiffre(1, 75, 20, 18))  # 1 px d'ecart seulement
+gen('t_lh0_74.bin',      74, 75, 75*74, motif=chiffre(0, 75, 20, 18))  # ancien ordre largeur, hauteur
 gen('t_noir.bin',        75, 75, 75*75, motif=lambda i: 1)
 gen('t_chiffre0_200.bin', 200, 200, 200*200, motif=chiffre(0, 200, 90, 90))  # grande case, 98.6% blanche
 
@@ -109,7 +109,7 @@ open(os.path.join(DOSSIER, 't_vide.bin'), 'wb').close()
 print(f"  {'t_vide.bin':<18} {0:>6} octets")
 
 with open(os.path.join(DOSSIER, 't_tronq.bin'), 'wb') as f:
-    f.write(b'\x4b\x00\x00\x00\x4b\x00')      # W complet, H tronque
+    f.write(b'\x4b\x00\x00\x00\x4b\x00')      # H complet, W tronque
 print(f"  {'t_tronq.bin':<18} {6:>6} octets")
 
 print("\nTaille attendue pour 75x75 :", 8 + 75*75, "octets")

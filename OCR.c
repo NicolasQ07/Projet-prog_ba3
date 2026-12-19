@@ -13,7 +13,7 @@
     88 90 90 for this project (addendum, slide 10)
 
     Steps (project slide 17)
-      1) read the header of Cell.bin (width, height) and validate it
+      1) read the header of Cell.bin (height, width) and validate it
       2) read the width x height pixels in one go into a malloc'ed array
       3) recognise '0', '1' or empty (slides 7 to 9 and 17, then the order
          of the addendum, slide 10: the digits first, empty last):
@@ -29,7 +29,7 @@
          same folder as Cell.bin
 
     File formats
-      Cell.bin       uint32 width, uint32 height (little endian, as on the
+      Cell.bin       uint32 height, uint32 width (little endian, as on the
                      host), then width x height unsigned char, one per pixel,
                      row after row: 0 = white, 1 = black
       CellValue.txt  d:'<digit>', <percent>%   followed by a new line
@@ -61,9 +61,9 @@
       - '0' and '1' both above their threshold: "Attention: ..." on stderr, the
         one that exceeds its threshold the most is saved (exit status 0).
         An exact tie cannot be decided -> ERR_NO_MATCH
-      - header with the height before the width, as in the rectangular examples
-        of moodle: "Attention: ..." on stderr, the digit is recognised anyway
-        (exit status 0)
+      - header with the width before the height, as in the first version of
+        the project slides: "Attention: ..." on stderr, the digit is recognised
+        anyway (exit status 0)
       - neither '0', '1' nor empty (ex. a smiley): ERR_NO_MATCH, nothing is
         saved. We stop instead of guessing, a wrong digit would give a wrong
         solution of the whole Binairo
@@ -89,6 +89,7 @@
       16.11.2026, NQ, v4: step 3 merged in this file
       14.12.2026, NQ, v5: rules of the addendum
       18.12.2026, NQ, v5.2: write-protected CellValue.txt is an error
+      18.12.2026, NQ, v5.3: header = height then width (project slides, rev. 4)
                           
 */
 
@@ -103,7 +104,7 @@
  //Constants (were lecture_entrees.h and sauvegarde_resutat.h)
 
 
-#define HEADER_SIZE      8L     // width + height, 2 x uint32_t in bytes  
+#define HEADER_SIZE      8L     // height + width, 2 x uint32_t in bytes  
 #define DIM_MIN         50u     // accepted width/height, in pixels
 #define DIM_MAX       1000u     //   (addendum, slide 9)
 #define DIGIT_SIZE      32u     // the digit bitmaps are 32 x 32 pixels   
@@ -210,7 +211,7 @@ static long FileSize(FILE *fp)
 /**
    ReadU32
 
-   reads one uint32_t (width or height) from the header of Cell.bin
+   reads one uint32_t (height or width) from the header of Cell.bin
 
    the value is copied as is, so the file must have the same endianness
    as the host (little endian on x86 and Apple silicon i think)
@@ -361,8 +362,8 @@ static int ReadCell(const char *path, unsigned char **cell,
     }
     if (taille < HEADER_SIZE) { err = ERR_HEADER; goto cleanup; }
 
-    err = ReadU32(fp, W);
-    if (err == OCR_OK) err = ReadU32(fp, H);
+    err = ReadU32(fp, H);           // the height comes first (slides rev. 4)
+    if (err == OCR_OK) err = ReadU32(fp, W);
     if (err != OCR_OK) {
         if (err == ERR_READ) perror(path);
         goto cleanup;
@@ -619,7 +620,7 @@ static int RecognizeCell(const unsigned char *cell, int width, int height,
     int swapped = 0;
 
     if (width != height){
-        // same pixels, but read as height then width: keep the order that matches best
+        // same pixels, but header read as width then height: keep the order that matches best
         double swapped0 = BestMatchPercent(cell, height, width, 0);
         double swapped1 = BestMatchPercent(cell, height, width, 1);
         double best        = (bestmatch0 > bestmatch1) ? bestmatch0 : bestmatch1;
@@ -644,7 +645,7 @@ static int RecognizeCell(const unsigned char *cell, int width, int height,
         if (!is0 && !is1) return ERR_NO_MATCH;
     }
     if (swapped && (is0 || is1)){
-        fprintf(stderr, "Attention: entete dans l'ordre hauteur, largeur\n");
+        fprintf(stderr, "Attention: entete dans l'ordre largeur, hauteur\n");
     }
 
     if (is0){
